@@ -1,0 +1,26 @@
+# Test requests. In VS Code, install the "REST Client" extension,
+# then click "Send Request" above any line below.
+
+### List students
+GET http://localhost:5080/students
+
+### Class results (positions and grades)
+GET http://localhost:5080/classes/2A/results
+
+### Add a student
+POST http://localhost:5080/students
+Content-Type: application/json
+
+{ "name": "Student Five", "className": "2A" }
+
+### Enter a mark for student 5
+PUT http://localhost:5080/students/5/marks/Maths
+Content-Type: application/json
+
+{ "score": 80 }
+
+### This one should fail with 400
+PUT http://localhost:5080/students/5/marks/Maths
+Content-Type: application/json
+
+{ "score": 150 }

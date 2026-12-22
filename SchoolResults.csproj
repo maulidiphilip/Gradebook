@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- The .NET version this app runs on -->
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- The compiler warns when something could be null -->
+    <Nullable>enable</Nullable>
+    <!-- Common "using" lines are added automatically -->
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
