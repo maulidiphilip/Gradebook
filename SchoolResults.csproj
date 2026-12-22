@@ -7,6 +7,18 @@
     <Nullable>enable</Nullable>
     <!-- Common "using" lines are added automatically -->
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Links this project to secrets stored on your computer, outside the repo -->
+    <UserSecretsId>school-results-dev</UserSecretsId>
   </PropertyGroup>
+
+  <!-- Packages are downloaded from NuGet (like npm packages) -->
+  <ItemGroup>
+    <!-- Lets Entity Framework Core talk to PostgreSQL -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <!-- Needed only to create migrations while developing -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
 
 </Project>

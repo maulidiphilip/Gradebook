@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      # Read from the .env file, so the password is not in the repo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      # Reachable only from your own computer
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Keeps your data when the container is stopped or recreated
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  pgdata:

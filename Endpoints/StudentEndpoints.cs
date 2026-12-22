@@ -9,39 +9,43 @@ public static class StudentEndpoints
     public static void MapStudentEndpoints(this WebApplication app)
     {
         // List every student
-        app.MapGet("/students", (StudentStore store) => store.GetAll());
+        app.MapGet("/students", (StudentStore store) => store.GetAllAsync());
 
         // Add a student
-        app.MapPost("/students", (NewStudent input, StudentStore store) =>
+        app.MapPost("/students", async (NewStudent input, StudentStore store) =>
         {
-            // Never trust input: reject blank values (400 Bad Request).
-            if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.ClassName))
-                return Results.BadRequest(new { error = "name and className are required" });
+            var name = input.Name?.Trim();
+            var className = input.ClassName?.Trim().ToUpperInvariant();
 
-            var student = store.Add(input.Name.Trim(), input.ClassName.Trim().ToUpperInvariant());
+            // Never trust input. The length limits match the database.
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+                return Results.BadRequest(new { error = "name is required (max 100 characters)" });
 
-            // 201 Created
+            if (string.IsNullOrEmpty(className) || className.Length > 10)
+                return Results.BadRequest(new { error = "className is required (max 10 characters)" });
+
+            var student = await store.AddAsync(name, className);
             return Results.Created($"/students/{student.Id}", student);
         });
 
         // Add or correct one mark
         app.MapPut("/students/{id:int}/marks/{subject}",
-            (int id, string subject, NewMark input, StudentStore store) =>
+            async (int id, string subject, NewMark input, StudentStore store) =>
         {
-            if (string.IsNullOrWhiteSpace(subject))
-                return Results.BadRequest(new { error = "subject is required" });
+            subject = subject.Trim();
 
-            // "is not (>= 0 and <= 100)" also catches a missing (null) score.
+            if (subject.Length is 0 or > 50)
+                return Results.BadRequest(new { error = "subject is required (max 50 characters)" });
+
             if (input.Score is not (>= 0 and <= 100))
                 return Results.BadRequest(new { error = "score must be from 0 to 100" });
 
-            var student = store.SetMark(id, subject.Trim(), input.Score.Value);
-
+            var student = await store.SetMarkAsync(id, subject, input.Score.Value);
             return student is null ? Results.NotFound() : Results.Ok(student);
         });
 
         // Ranked results for one class
         app.MapGet("/classes/{className}/results",
-            (string className, StudentStore store) => store.GetResults(className));
+            (string className, StudentStore store) => store.GetResultsAsync(className));
     }
 }

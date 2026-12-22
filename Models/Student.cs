@@ -1,13 +1,23 @@
 namespace SchoolResults.Models;
 
-// One student and the marks entered for them.
+// Each class below becomes a database table.
+
+// One student. "Id" is filled in by the database.
 public class Student
 {
-    public required int Id { get; init; }          // unique number given by the app
-    public required string Name { get; init; }
-    public required string ClassName { get; init; } // for example "2A"
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public required string ClassName { get; set; } // for example "2A"
 
-    // Subject name -> score. A dictionary allows only ONE score per subject,
-    // and ignoring case means "ICT" and "ict" are the same subject.
-    public Dictionary<string, int> Marks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    // One student has many marks
+    public List<Mark> Marks { get; } = [];
+}
+
+// One score in one subject.
+public class Mark
+{
+    public int Id { get; set; }
+    public int StudentId { get; set; }             // which student it belongs to
+    public required string Subject { get; set; }
+    public int Score { get; set; }
 }

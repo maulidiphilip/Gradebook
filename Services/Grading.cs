@@ -27,7 +27,7 @@ public static class Grading
                 Student: s,
                 Average: s.Marks.Count == 0
                     ? (double?)null
-                    : Math.Round(s.Marks.Values.Average(), 1, MidpointRounding.AwayFromZero)))
+                    : Math.Round(s.Marks.Average(m => m.Score), 1, MidpointRounding.AwayFromZero)))
             .OrderByDescending(x => x.Average)   // students with no marks (null) go last
             .ThenBy(x => x.Student.Name)         // tied students are listed A to Z
             .ToList();
