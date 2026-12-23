@@ -1,10 +1,14 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using QuestPDF.Infrastructure;
 using SchoolResults.Data;
 using SchoolResults.Endpoints;
 using SchoolResults.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// QuestPDF's free Community licence. Check that you qualify: questpdf.com
+QuestPDF.Settings.License = LicenseType.Community;
 
 // The connection string holds your database password, so it is NOT in the code.
 var connectionString = builder.Configuration.GetConnectionString("School")
@@ -45,6 +49,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<StudentStore>();
 builder.Services.AddScoped<TeacherAccess>();
+builder.Services.AddScoped<ReportCards>();
 
 var app = builder.Build();
 
@@ -65,5 +70,6 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();
 app.MapStudentEndpoints();
+app.MapReportEndpoints();
 
 app.Run();

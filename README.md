@@ -8,6 +8,9 @@ A school results and report card system built with ASP.NET Core.
 - Data saved in PostgreSQL
 - Login with Admin and Teacher roles
 - Teachers enter marks only for their assigned classes and subjects
+- PDF report cards for one student or a whole class (admin only)
+
+PDFs are made with [QuestPDF](https://www.questpdf.com), which has its own licence terms.
 
 This is still in development. Do not enter real student data.
 
