@@ -1,26 +1,57 @@
-# Test requests. In VS Code, install the "REST Client" extension,
-# then click "Send Request" above any line below.
+# Run from top to bottom. REST Client remembers the login cookie.
+# Passwords are read from your .env file, so they stay out of GitHub.
 
-### List students
+### 1. Without logging in this gives 401
 GET http://localhost:5080/students
 
-### Class results (positions and grades)
-GET http://localhost:5080/classes/2A/results
+### 2. Log in as admin
+POST http://localhost:5080/auth/login
+Content-Type: application/json
 
-### Add a student
+{ "email": "admin@school.test", "password": "{{$dotenv ADMIN_PASSWORD}}" }
+
+### 3. Who am I?
+GET http://localhost:5080/auth/me
+
+### 4. Create a teacher
+# @name newTeacher
+POST http://localhost:5080/teachers
+Content-Type: application/json
+
+{ "email": "teacher@school.test", "password": "{{$dotenv TEACHER_PASSWORD}}" }
+
+### 5. Let the teacher teach ICT to 2A
+POST http://localhost:5080/teachers/{{newTeacher.response.body.$.id}}/assignments
+Content-Type: application/json
+
+{ "className": "2A", "subject": "ICT" }
+
+### 6. Log out
+POST http://localhost:5080/auth/logout
+
+### 7. Log in as the teacher
+POST http://localhost:5080/auth/login
+Content-Type: application/json
+
+{ "email": "teacher@school.test", "password": "{{$dotenv TEACHER_PASSWORD}}" }
+
+### 8. Allowed: ICT in 2A (204)
+PUT http://localhost:5080/students/1/marks/ICT
+Content-Type: application/json
+
+{ "score": 90 }
+
+### 9. Not allowed: Maths (403)
+PUT http://localhost:5080/students/1/marks/Maths
+Content-Type: application/json
+
+{ "score": 90 }
+
+### 10. Not allowed: creating students (403)
 POST http://localhost:5080/students
 Content-Type: application/json
 
-{ "name": "Student Five", "className": "2A" }
+{ "name": "Student Six", "className": "2A" }
 
-### Enter a mark for student 5
-PUT http://localhost:5080/students/5/marks/Maths
-Content-Type: application/json
-
-{ "score": 80 }
-
-### This one should fail with 400
-PUT http://localhost:5080/students/5/marks/Maths
-Content-Type: application/json
-
-{ "score": 150 }
+### 11. Allowed: results for 2A
+GET http://localhost:5080/classes/2A/results
