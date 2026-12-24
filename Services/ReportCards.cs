@@ -14,7 +14,7 @@ public class ReportCards(SchoolContext db, IConfiguration config)
     private record Card(Student Student, ResultRow Result, int Ranked);
 
     // One student's card. Returns null if the student does not exist.
-    public async Task<byte[]?> ForStudentAsync(int studentId)
+    public async Task<byte[]?> ForStudentAsync(int studentId, Period period)
     {
         var className = await db.Students
             .Where(s => s.Id == studentId)
@@ -24,22 +24,22 @@ public class ReportCards(SchoolContext db, IConfiguration config)
         if (className is null) return null;
 
         // The whole class is loaded, because a position depends on classmates
-        var cards = await LoadClassAsync(className);
-        return Build(cards.Where(c => c.Student.Id == studentId).ToList());
+        var cards = await LoadClassAsync(className, period);
+        return Build(cards.Where(c => c.Student.Id == studentId).ToList(), period);
     }
 
     // One PDF with a page per student. Returns null for an empty class.
-    public async Task<byte[]?> ForClassAsync(string className)
+    public async Task<byte[]?> ForClassAsync(string className, Period period)
     {
-        var cards = await LoadClassAsync(className.ToUpperInvariant());
-        return cards.Count == 0 ? null : Build(cards);
+        var cards = await LoadClassAsync(className.ToUpperInvariant(), period);
+        return cards.Count == 0 ? null : Build(cards, period);
     }
 
-    private async Task<List<Card>> LoadClassAsync(string className)
+    private async Task<List<Card>> LoadClassAsync(string className, Period period)
     {
         var students = await db.Students
             .AsNoTracking()
-            .Include(s => s.Marks)
+            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term))
             .Where(s => s.ClassName == className)
             .ToListAsync();
 
@@ -51,10 +51,10 @@ public class ReportCards(SchoolContext db, IConfiguration config)
     }
 
     // Describes the layout: header, content and footer on each A4 page
-    private byte[] Build(List<Card> cards)
+    private byte[] Build(List<Card> cards, Period period)
     {
         var school = config["School:Name"] ?? "School";
-        var term = config["School:Term"] ?? "";
+        var term = $"Term {period.Term}, {period.Year}";
 
         return Document.Create(document =>
         {

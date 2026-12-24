@@ -9,6 +9,9 @@ A school results and report card system built with ASP.NET Core.
 - Login with Admin and Teacher roles
 - Teachers enter marks only for their assigned classes and subjects
 - PDF report cards for one student or a whole class (admin only)
+- Marks, results and report cards per term (teachers edit the current term only)
+
+Set the current term in `appsettings.json` as `School:Year` ("2026/27") and `School:Term` (1 to 3).
 
 PDFs are made with [QuestPDF](https://www.questpdf.com), which has its own licence terms.
 

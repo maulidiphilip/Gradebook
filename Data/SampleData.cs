@@ -22,7 +22,7 @@ public static class SampleData
         var student = new Student { Name = name, ClassName = "2A" };
 
         foreach (var (subject, score) in marks)
-            student.Marks.Add(new Mark { Subject = subject, Score = score });
+            student.Marks.Add(new Mark { Subject = subject, Score = score, Year = "2026/27", Term = 1 });
 
         db.Students.Add(student);
         await db.SaveChangesAsync(); // this is when the SQL INSERT runs

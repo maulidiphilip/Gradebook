@@ -9,11 +9,12 @@ namespace SchoolResults.Services;
 // requests while it waits for the database.
 public class StudentStore(SchoolContext db)
 {
-    public async Task<List<StudentView>> GetAllAsync()
+    public async Task<List<StudentView>> GetAllAsync(Period period)
     {
         var students = await db.Students
             .AsNoTracking()              // read only, so it is faster
-            .Include(s => s.Marks)       // load the marks too
+            // load only this term's marks
+            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term))
             .OrderBy(s => s.Id)
             .ToListAsync();
 
@@ -32,10 +33,10 @@ public class StudentStore(SchoolContext db)
 
     // Adds a mark, or replaces the old one for that subject.
     // Returns null if there is no student with this id.
-    public async Task<StudentView?> SetMarkAsync(int studentId, string subject, int score)
+    public async Task<StudentView?> SetMarkAsync(int studentId, string subject, int score, Period period)
     {
         var student = await db.Students
-            .Include(s => s.Marks)
+            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term))
             .FirstOrDefaultAsync(s => s.Id == studentId);
 
         if (student is null) return null;
@@ -45,7 +46,10 @@ public class StudentStore(SchoolContext db)
             m.Subject.Equals(subject, StringComparison.OrdinalIgnoreCase));
 
         if (mark is null)
-            student.Marks.Add(new Mark { Subject = subject, Score = score });
+            student.Marks.Add(new Mark
+            {
+                Subject = subject, Score = score, Year = period.Year, Term = period.Term
+            });
         else
             mark.Score = score;          // EF notices the change
 
@@ -53,13 +57,13 @@ public class StudentStore(SchoolContext db)
         return ToView(student);
     }
 
-    public async Task<List<ResultRow>> GetResultsAsync(string className)
+    public async Task<List<ResultRow>> GetResultsAsync(string className, Period period)
     {
         var wanted = className.ToUpperInvariant(); // classes are saved in capitals
 
         var students = await db.Students
             .AsNoTracking()
-            .Include(s => s.Marks)
+            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term))
             .Where(s => s.ClassName == wanted)
             .ToListAsync();
 

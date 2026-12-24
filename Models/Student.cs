@@ -13,11 +13,13 @@ public class Student
     public List<Mark> Marks { get; } = [];
 }
 
-// One score in one subject.
+// One score in one subject, in one term.
 public class Mark
 {
     public int Id { get; set; }
     public int StudentId { get; set; }             // which student it belongs to
     public required string Subject { get; set; }
     public int Score { get; set; }
+    public required string Year { get; set; }      // for example "2026/27"
+    public int Term { get; set; }                  // 1, 2 or 3
 }

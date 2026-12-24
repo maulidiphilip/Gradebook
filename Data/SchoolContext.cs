@@ -28,11 +28,18 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
         {
             mark.Property(m => m.Subject).HasMaxLength(50);
 
-            // A student can have only one mark per subject
-            mark.HasIndex(m => new { m.StudentId, m.Subject }).IsUnique();
+            mark.Property(m => m.Year).HasMaxLength(7);
+
+            // Marks saved before terms existed become 2026/27, Term 1
+            mark.Property(m => m.Year).HasDefaultValue("2026/27");
+            mark.Property(m => m.Term).HasDefaultValue(1);
+
+            // One mark per student, subject and term
+            mark.HasIndex(m => new { m.StudentId, m.Subject, m.Year, m.Term }).IsUnique();
 
             // Scores outside 0-100 can never be saved
             mark.ToTable(t => t.HasCheckConstraint("CK_Mark_Score", "\"Score\" BETWEEN 0 AND 100"));
+            mark.ToTable(t => t.HasCheckConstraint("CK_Mark_Term", "\"Term\" BETWEEN 1 AND 3"));
         });
 
         modelBuilder.Entity<TeachingAssignment>(a =>

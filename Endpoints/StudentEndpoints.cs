@@ -5,6 +5,7 @@ using SchoolResults.Services;
 namespace SchoolResults.Endpoints;
 
 // Connects URLs to code. Everything here needs a logged-in user.
+// Add ?year=2026/27&term=2 to a URL to choose a term (default: current).
 public static class StudentEndpoints
 {
     public static void MapStudentEndpoints(this WebApplication app)
@@ -12,17 +13,20 @@ public static class StudentEndpoints
         var api = app.MapGroup("").RequireAuthorization();
 
         // Admins see every student, teachers only their own classes
-        api.MapGet("/students", async (ClaimsPrincipal user, StudentStore store, TeacherAccess access) =>
+        api.MapGet("/students", async (
+            string? year, int? term, ClaimsPrincipal user,
+            StudentStore store, TeacherAccess access, TermCalendar calendar) =>
         {
-            var students = await store.GetAllAsync();
-            if (user.IsInRole(Roles.Admin)) return students;
+            if (calendar.Resolve(year, term) is not { } period) return BadTerm();
+
+            var students = await store.GetAllAsync(period);
+            if (user.IsInRole(Roles.Admin)) return Results.Ok(students);
 
             var classes = await access.ClassesAsync(user);
             // Names and classes only: marks are hidden from this list
-            return students
+            return Results.Ok(students
                 .Where(s => classes.Contains(s.ClassName))
-                .Select(s => s with { Marks = new() })
-                .ToList();
+                .Select(s => s with { Marks = new() }));
         });
 
         // Add a student (admin only)
@@ -45,8 +49,15 @@ public static class StudentEndpoints
         // Add or correct one mark
         api.MapPut("/students/{id:int}/marks/{subject}", async (
             int id, string subject, NewMark input,
-            ClaimsPrincipal user, StudentStore store, TeacherAccess access) =>
+            string? year, int? term, ClaimsPrincipal user,
+            StudentStore store, TeacherAccess access, TermCalendar calendar) =>
         {
+            if (calendar.Resolve(year, term) is not { } period) return BadTerm();
+
+            // Teachers may only change the current term. Admins may fix any term.
+            if (!user.IsInRole(Roles.Admin) && period != calendar.Current)
+                return Results.Forbid();
+
             subject = subject.Trim();
 
             if (subject.Length is 0 or > 50)
@@ -59,7 +70,7 @@ public static class StudentEndpoints
             if (!await access.CanEnterMarkAsync(user, id, subject))
                 return Results.Forbid();
 
-            var student = await store.SetMarkAsync(id, subject, input.Score.Value);
+            var student = await store.SetMarkAsync(id, subject, input.Score.Value, period);
             if (student is null) return Results.NotFound();
 
             // A teacher gets back only the mark they entered, not other subjects
@@ -70,12 +81,18 @@ public static class StudentEndpoints
 
         // Ranked results for one class
         api.MapGet("/classes/{className}/results", async (
-            string className, ClaimsPrincipal user, StudentStore store, TeacherAccess access) =>
+            string className, string? year, int? term, ClaimsPrincipal user,
+            StudentStore store, TeacherAccess access, TermCalendar calendar) =>
         {
+            if (calendar.Resolve(year, term) is not { } period) return BadTerm();
+
             if (!await access.CanViewClassAsync(user, className))
                 return Results.Forbid();
 
-            return Results.Ok(await store.GetResultsAsync(className));
+            return Results.Ok(await store.GetResultsAsync(className, period));
         });
     }
+
+    private static IResult BadTerm() =>
+        Results.BadRequest(new { error = "year must look like 2026/27 and term must be 1 to 3" });
 }

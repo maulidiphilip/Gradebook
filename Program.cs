@@ -50,6 +50,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<StudentStore>();
 builder.Services.AddScoped<TeacherAccess>();
 builder.Services.AddScoped<ReportCards>();
+builder.Services.AddSingleton<TermCalendar>();
 
 var app = builder.Build();
 
