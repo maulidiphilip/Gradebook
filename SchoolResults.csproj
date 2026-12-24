@@ -11,11 +11,14 @@
     <UserSecretsId>school-results-dev</UserSecretsId>
   </PropertyGroup>
 
-  <!-- The test project lives in a sub-folder, so keep it out of the app -->
+  <!-- Tests and the Next.js app live in sub-folders, so keep them out of this app -->
   <ItemGroup>
     <Compile Remove="tests/**" />
     <Content Remove="tests/**" />
     <None Remove="tests/**" />
+    <Compile Remove="web/**" />
+    <Content Remove="web/**" />
+    <None Remove="web/**" />
   </ItemGroup>
 
   <ItemGroup>
