@@ -1,0 +1,61 @@
+# Deployment: database, app, HTTPS and daily backups
+name: schoolresults-prod
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # no "ports": the database is not reachable from outside
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__School: Host=db;Database=school_results;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Admin__Email: ${ADMIN_EMAIL}
+      Admin__Password: ${ADMIN_PASSWORD}
+      DataProtection__KeysPath: /keys
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - keys:/keys
+
+  # Caddy gets and renews the HTTPS certificate by itself
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - ./deploy:/deploy:ro
+    entrypoint: ["sh", "/deploy/backup.sh"]
+
+volumes:
+  pgdata:
+  keys:
+  caddy_data:

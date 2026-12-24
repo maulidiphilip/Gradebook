@@ -11,6 +11,7 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
     : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<Enrolment> Enrolments => Set<Enrolment>();
     public DbSet<TeachingAssignment> Assignments => Set<TeachingAssignment>();
 
     // Extra rules that the database itself enforces
@@ -22,6 +23,15 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
         {
             student.Property(s => s.Name).HasMaxLength(100);
             student.Property(s => s.ClassName).HasMaxLength(10);
+        });
+
+        modelBuilder.Entity<Enrolment>(e =>
+        {
+            e.Property(x => x.Year).HasMaxLength(7);
+            e.Property(x => x.ClassName).HasMaxLength(10);
+
+            // One class per student per year
+            e.HasIndex(x => new { x.StudentId, x.Year }).IsUnique();
         });
 
         modelBuilder.Entity<Mark>(mark =>
@@ -46,9 +56,10 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
         {
             a.Property(x => x.ClassName).HasMaxLength(10);
             a.Property(x => x.Subject).HasMaxLength(50);
+            a.Property(x => x.Year).HasMaxLength(7).HasDefaultValue("2026/27");
 
             // The same assignment cannot be added twice
-            a.HasIndex(x => new { x.TeacherId, x.ClassName, x.Subject }).IsUnique();
+            a.HasIndex(x => new { x.TeacherId, x.ClassName, x.Subject, x.Year }).IsUnique();
 
             // Deleting a user also deletes their assignments
             a.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.TeacherId);

@@ -22,7 +22,7 @@ public static class StudentEndpoints
             var students = await store.GetAllAsync(period);
             if (user.IsInRole(Roles.Admin)) return Results.Ok(students);
 
-            var classes = await access.ClassesAsync(user);
+            var classes = await access.ClassesAsync(user, period.Year);
             // Names and classes only: marks are hidden from this list
             return Results.Ok(students
                 .Where(s => classes.Contains(s.ClassName))
@@ -30,7 +30,7 @@ public static class StudentEndpoints
         });
 
         // Add a student (admin only)
-        api.MapPost("/students", async (NewStudent input, StudentStore store) =>
+        api.MapPost("/students", async (NewStudent input, StudentStore store, TermCalendar calendar) =>
         {
             var name = input.Name?.Trim();
             var className = input.ClassName?.Trim().ToUpperInvariant();
@@ -42,7 +42,7 @@ public static class StudentEndpoints
             if (string.IsNullOrEmpty(className) || className.Length > 10)
                 return Results.BadRequest(new { error = "className is required (max 10 characters)" });
 
-            var student = await store.AddAsync(name, className);
+            var student = await store.AddAsync(name, className, calendar.Current.Year);
             return Results.Created($"/students/{student.Id}", student);
         }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
 
@@ -67,7 +67,7 @@ public static class StudentEndpoints
                 return Results.BadRequest(new { error = "score must be from 0 to 100" });
 
             // Check permission BEFORE changing anything (403 Forbidden)
-            if (!await access.CanEnterMarkAsync(user, id, subject))
+            if (!await access.CanEnterMarkAsync(user, id, subject, period.Year))
                 return Results.Forbid();
 
             var student = await store.SetMarkAsync(id, subject, input.Score.Value, period);
@@ -79,6 +79,39 @@ public static class StudentEndpoints
                 : Results.NoContent();
         });
 
+        // Set or change one student's class for a year (admin only)
+        api.MapPut("/students/{id:int}/enrolment", async (
+            int id, NewEnrolment input, ClassHistory history, TermCalendar calendar) =>
+        {
+            var className = input.ClassName?.Trim().ToUpperInvariant();
+
+            if (calendar.Resolve(input.Year, 1) is not { } period ||
+                string.IsNullOrEmpty(className) || className.Length > 10)
+                return Results.BadRequest(new { error = "year and className are required" });
+
+            return await history.EnrolAsync(id, period.Year, className)
+                ? Results.NoContent()
+                : Results.NotFound();
+        }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
+        // Move a whole class up at the end of the year (admin only)
+        api.MapPost("/classes/{className}/promote", async (
+            string className, Promotion input, ClassHistory history, TermCalendar calendar) =>
+        {
+            var toClass = input.ToClass?.Trim().ToUpperInvariant();
+
+            if (string.IsNullOrEmpty(input.FromYear) || string.IsNullOrEmpty(input.ToYear) ||
+                calendar.Resolve(input.FromYear, 1) is null || calendar.Resolve(input.ToYear, 1) is null ||
+                string.CompareOrdinal(input.ToYear, input.FromYear) <= 0 ||
+                string.IsNullOrEmpty(toClass) || toClass.Length > 10)
+                return Results.BadRequest(new { error = "fromYear, a later toYear and toClass are required" });
+
+            var moved = await history.PromoteAsync(
+                className.ToUpperInvariant(), input.FromYear, input.ToYear, toClass);
+
+            return Results.Ok(new { moved });
+        }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
         // Ranked results for one class
         api.MapGet("/classes/{className}/results", async (
             string className, string? year, int? term, ClaimsPrincipal user,
@@ -86,7 +119,7 @@ public static class StudentEndpoints
         {
             if (calendar.Resolve(year, term) is not { } period) return BadTerm();
 
-            if (!await access.CanViewClassAsync(user, className))
+            if (!await access.CanViewClassAsync(user, className, period.Year))
                 return Results.Forbid();
 
             return Results.Ok(await store.GetResultsAsync(className, period));

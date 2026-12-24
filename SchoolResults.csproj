@@ -11,17 +11,20 @@
     <UserSecretsId>school-results-dev</UserSecretsId>
   </PropertyGroup>
 
-  <!-- Packages are downloaded from NuGet (like npm packages) -->
+  <!-- The test project lives in a sub-folder, so keep it out of the app -->
   <ItemGroup>
-    <!-- Lets Entity Framework Core talk to PostgreSQL -->
+    <Compile Remove="tests/**" />
+    <Content Remove="tests/**" />
+    <None Remove="tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
-    <!-- ASP.NET Core Identity: users, roles and safely hashed passwords -->
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
-    <!-- Needed only to create migrations while developing -->
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
 
 </Project>

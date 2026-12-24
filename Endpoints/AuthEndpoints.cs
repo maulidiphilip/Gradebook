@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SchoolResults.Data;
 using SchoolResults.Models;
+using SchoolResults.Services;
 
 namespace SchoolResults.Endpoints;
 
@@ -31,6 +32,24 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).RequireAuthorization();
 
+        // Any logged-in user can change their own password
+        app.MapPost("/auth/change-password", async (
+            ChangePassword input, ClaimsPrincipal principal,
+            UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null) return Results.Unauthorized();
+
+            var result = await users.ChangePasswordAsync(
+                user, input.CurrentPassword ?? "", input.NewPassword ?? "");
+
+            if (!result.Succeeded)
+                return Results.BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            await signIn.RefreshSignInAsync(user); // stay logged in here
+            return Results.NoContent();
+        }).RequireAuthorization();
+
         // Who am I?
         app.MapGet("/auth/me", (ClaimsPrincipal user) => new
         {
@@ -41,6 +60,26 @@ public static class AuthEndpoints
         // Every URL starting with /teachers is for admins only
         var teachers = app.MapGroup("/teachers")
             .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
+        // A teacher forgot their password: the admin sets a new one
+        teachers.MapPost("/{id}/reset-password", async (
+            string id, ResetPassword input, UserManager<IdentityUser> users) =>
+        {
+            var teacher = await users.FindByIdAsync(id);
+            if (teacher is null || !await users.IsInRoleAsync(teacher, Roles.Teacher))
+                return Results.NotFound();
+
+            var token = await users.GeneratePasswordResetTokenAsync(teacher);
+            var result = await users.ResetPasswordAsync(teacher, token, input.NewPassword ?? "");
+
+            if (!result.Succeeded)
+                return Results.BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            // Also unlock the account after too many wrong attempts
+            await users.SetLockoutEndDateAsync(teacher, null);
+            await users.ResetAccessFailedCountAsync(teacher);
+            return Results.NoContent();
+        });
 
         // List teachers and what they teach
         teachers.MapGet("/", async (UserManager<IdentityUser> users, SchoolContext db) =>
@@ -53,7 +92,7 @@ public static class AuthEndpoints
                 t.Id,
                 t.Email,
                 assignments = assignments.Where(a => a.TeacherId == t.Id)
-                    .Select(a => new { a.Id, a.ClassName, a.Subject })
+                    .Select(a => new { a.Id, a.ClassName, a.Subject, a.Year })
             });
         });
 
@@ -76,8 +115,12 @@ public static class AuthEndpoints
 
         // Give a teacher a class and subject
         teachers.MapPost("/{id}/assignments", async (
-            string id, NewAssignment input, UserManager<IdentityUser> users, SchoolContext db) =>
+            string id, NewAssignment input, UserManager<IdentityUser> users, SchoolContext db,
+            TermCalendar calendar) =>
         {
+            if (calendar.Resolve(input.Year, 1) is not { } period)
+                return Results.BadRequest(new { error = "year must look like 2026/27" });
+
             var className = input.ClassName?.Trim().ToUpperInvariant();
             var subject = input.Subject?.Trim();
 
@@ -91,14 +134,15 @@ public static class AuthEndpoints
 
             var wanted = subject.ToLower();
             if (await db.Assignments.AnyAsync(a =>
-                    a.TeacherId == id && a.ClassName == className && a.Subject.ToLower() == wanted))
+                    a.TeacherId == id && a.ClassName == className && a.Year == period.Year &&
+                    a.Subject.ToLower() == wanted))
                 return Results.Conflict(new { error = "already assigned" });
 
-            var assignment = new TeachingAssignment { TeacherId = id, ClassName = className, Subject = subject };
+            var assignment = new TeachingAssignment { TeacherId = id, ClassName = className, Subject = subject, Year = period.Year };
             db.Assignments.Add(assignment);
             await db.SaveChangesAsync();
 
-            return Results.Ok(new { assignment.Id, assignment.ClassName, assignment.Subject });
+            return Results.Ok(new { assignment.Id, assignment.ClassName, assignment.Subject, assignment.Year });
         });
 
         // Remove an assignment

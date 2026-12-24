@@ -1,0 +1,23 @@
+# Runs the tests on GitHub every time you push or someone opens a pull request
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-only-password   # a throwaway database
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet test tests/SchoolResults.Tests
+        env:
+          TEST_DB: Host=localhost;Username=postgres;Password=ci-only-password

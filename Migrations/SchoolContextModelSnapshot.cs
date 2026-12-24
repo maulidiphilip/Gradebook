@@ -16,7 +16,7 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224082126_AddTerms";
+    public override string LastMigrationId => "20261224083308_ClassHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -223,6 +223,35 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("SchoolResults.Models.Enrolment", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("ClassName")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<int>("StudentId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Year")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StudentId", "Year")
+                    .IsUnique();
+
+                b.ToTable("Enrolments");
+            });
+
         modelBuilder.Entity("SchoolResults.Models.Mark", b =>
             {
                 var id = b.Property<int>("Id")
@@ -312,9 +341,16 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text");
 
+                b.Property<string>("Year")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasDefaultValue("2026/27");
+
                 b.HasKey("Id");
 
-                b.HasIndex("TeacherId", "ClassName", "Subject")
+                b.HasIndex("TeacherId", "ClassName", "Subject", "Year")
                     .IsUnique();
 
                 b.ToTable("Assignments");
@@ -371,6 +407,15 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("SchoolResults.Models.Enrolment", b =>
+            {
+                b.HasOne("SchoolResults.Models.Student", null)
+                    .WithMany("Enrolments")
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("SchoolResults.Models.Mark", b =>
             {
                 b.HasOne("SchoolResults.Models.Student", null)
@@ -391,6 +436,8 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SchoolResults.Models.Student", b =>
             {
+                b.Navigation("Enrolments");
+
                 b.Navigation("Marks");
             });
 #pragma warning restore 612, 618
