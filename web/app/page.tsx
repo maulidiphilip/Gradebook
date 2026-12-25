@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type User } from "@/lib/api";
@@ -34,6 +35,7 @@ export default function HomePage() {
       <h1>Welcome</h1>
       <p>{user.email}</p>
       <p>Role: {user.roles.join(", ")}</p>
+      <p><Link href="/marks">Enter marks</Link></p>
       <button onClick={logout}>Sign out</button>
     </main>
   );

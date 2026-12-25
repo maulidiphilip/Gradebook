@@ -118,6 +118,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapStudentEndpoints();
 app.MapReportEndpoints();
+app.MapMarkSheetEndpoints();
 
 app.Run();
 

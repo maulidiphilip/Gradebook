@@ -89,4 +89,21 @@ public class ApiTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
         await LoginAsync("pw@test.local", "Reset-Password-1");
     }
+
+    [Fact]
+    public async Task Teacher_sees_only_their_own_mark_sheet()
+    {
+        var admin = await LoginAsync(TestApp.AdminEmail);
+        var student = await AddStudentAsync(admin, "2B");
+        await admin.PutAsJsonAsync($"/students/{student}/marks/ICT", new { score = 65 });
+        var teacherId = await AddTeacherAsync(admin, "sheet@test.local");
+        await admin.PostAsJsonAsync($"/teachers/{teacherId}/assignments", new { className = "2B", subject = "ICT" });
+
+        var teacher = await LoginAsync("sheet@test.local");
+        var rows = await teacher.GetFromJsonAsync<JsonElement>("/classes/2B/marks/ICT");
+        var other = await teacher.GetAsync("/classes/2B/marks/Maths");
+
+        Assert.Equal(65, rows[0].GetProperty("score").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+    }
 }
