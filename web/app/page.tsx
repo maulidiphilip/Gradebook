@@ -36,6 +36,7 @@ export default function HomePage() {
       <p>{user.email}</p>
       <p>Role: {user.roles.join(", ")}</p>
       <p><Link href="/marks">Enter marks</Link></p>
+      <p><Link href="/results">Class results</Link></p>
       <button onClick={logout}>Sign out</button>
     </main>
   );
