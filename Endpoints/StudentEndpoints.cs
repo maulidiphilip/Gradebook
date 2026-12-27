@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using SchoolResults.Data;
 using SchoolResults.Models;
 using SchoolResults.Services;
 
@@ -44,6 +46,26 @@ public static class StudentEndpoints
 
             var student = await store.AddAsync(name, className, calendar.Current.Year);
             return Results.Created($"/students/{student.Id}", student);
+        }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
+        // Correct a misspelled name (admin only)
+        api.MapPut("/students/{id:int}", async (int id, StudentName input, SchoolContext db) =>
+        {
+            var name = input.Name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+                return Results.BadRequest(new { error = "name is required (max 100 characters)" });
+
+            var changed = await db.Students.Where(s => s.Id == id)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.Name, name));
+
+            return changed == 0 ? Results.NotFound() : Results.NoContent();
+        }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
+        // Remove a student AND all their marks and history (admin only)
+        api.MapDelete("/students/{id:int}", async (int id, SchoolContext db) =>
+        {
+            var deleted = await db.Students.Where(s => s.Id == id).ExecuteDeleteAsync();
+            return deleted == 0 ? Results.NotFound() : Results.NoContent();
         }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
 
         // Add or correct one mark
@@ -112,17 +134,22 @@ public static class StudentEndpoints
             return Results.Ok(new { moved });
         }).RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
 
-        // Ranked results for one class
+        // Ranked results for one class.
+        // Admins see overall results, or one subject. Teachers MUST name a subject
+        // they teach to that class, and see that subject only.
         api.MapGet("/classes/{className}/results", async (
-            string className, string? year, int? term, ClaimsPrincipal user,
+            string className, string? subject, string? year, int? term, ClaimsPrincipal user,
             StudentStore store, TeacherAccess access, TermCalendar calendar) =>
         {
             if (calendar.Resolve(year, term) is not { } period) return BadTerm();
 
-            if (!await access.CanViewClassAsync(user, className, period.Year))
+            subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
+
+            if (!user.IsInRole(Roles.Admin) &&
+                (subject is null || !await access.TeachesAsync(user, className, subject, period.Year)))
                 return Results.Forbid();
 
-            return Results.Ok(await store.GetResultsAsync(className, period));
+            return Results.Ok(await store.GetResultsAsync(className, period, subject));
         });
     }
 

@@ -122,3 +122,5 @@ dialog::backdrop { background: #0b2f2799; }
   .toolbar label, .toolbar .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.actions.end { justify-content: flex-end; }

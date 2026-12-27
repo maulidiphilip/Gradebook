@@ -24,3 +24,4 @@ public record ChangePassword(string? CurrentPassword, string? NewPassword);
 public record ResetPassword(string? NewPassword);
 public record NewEnrolment(string? Year, string? ClassName);
 public record Promotion(string? FromYear, string? ToYear, string? ToClass);
+public record StudentName(string? Name);

@@ -61,13 +61,16 @@ public class StudentStore(SchoolContext db)
         return ToView(student, student.Enrolments[0].ClassName);
     }
 
-    public async Task<List<ResultRow>> GetResultsAsync(string className, Period period)
+    public async Task<List<ResultRow>> GetResultsAsync(string className, Period period, string? subject = null)
     {
+        var only = subject?.ToLower(); // null = every subject
+
         var wanted = className.ToUpperInvariant(); // classes are saved in capitals
 
         var students = await db.Students
             .AsNoTracking()
-            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term))
+            .Include(s => s.Marks.Where(m => m.Year == period.Year && m.Term == period.Term &&
+                                             (only == null || m.Subject.ToLower() == only)))
             // who was in this class in that year
             .Where(s => s.Enrolments.Any(e => e.Year == period.Year && e.ClassName == wanted))
             .ToListAsync();

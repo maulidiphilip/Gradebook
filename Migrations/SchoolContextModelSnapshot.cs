@@ -16,7 +16,7 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224083308_ClassHistory";
+    public override string LastMigrationId => "20261227204557_TeacherOwnership";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -249,6 +249,8 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StudentId", "Year")
                     .IsUnique();
 
+                b.HasIndex("Year", "ClassName");
+
                 b.ToTable("Enrolments");
             });
 
@@ -349,6 +351,9 @@ partial class SchoolContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue("2026/27");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Year", "ClassName", "Subject")
+                    .IsUnique();
 
                 b.HasIndex("TeacherId", "ClassName", "Subject", "Year")
                     .IsUnique();

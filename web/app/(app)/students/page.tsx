@@ -15,6 +15,29 @@ export default function StudentsPage() {
   const [adding, setAdding] = useState(false);
   const [moving, setMoving] = useState<Student | null>(null);
 
+  const [editing, setEditing] = useState<Student | null>(null);
+  const [removing, setRemoving] = useState<Student | null>(null);
+
+  async function rename(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get("name");
+    try {
+      await request(`/students/${editing!.id}`, "PUT", { name });
+      toast("Name saved.");
+      setEditing(null);
+      load();
+    } catch (e) { toast(messageOf(e), true); }
+  }
+
+  async function remove() {
+    try {
+      await request(`/students/${removing!.id}`, "DELETE");
+      toast(`${removing!.name} was removed.`);
+      setRemoving(null);
+      load();
+    } catch (e) { toast(messageOf(e), true); }
+  }
+
   const load = useCallback(() => {
     request<Student[]>("/students").then(setStudents).catch((e) => toast(messageOf(e), true));
   }, [toast]);
@@ -81,7 +104,13 @@ export default function StudentsPage() {
               {visible.map((s) => (
                 <tr key={s.id}>
                   <td>{s.name}</td><td>{s.className}</td>
-                  <td className="right"><button className="btn ghost" onClick={() => setMoving(s)}>Move class</button></td>
+                  <td className="right">
+                    <div className="actions end">
+                      <button className="btn ghost" onClick={() => setEditing(s)}>Edit name</button>
+                      <button className="btn ghost" onClick={() => setMoving(s)}>Move class</button>
+                      <button className="btn ghost" onClick={() => setRemoving(s)}>Remove</button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -97,6 +126,22 @@ export default function StudentsPage() {
             <datalist id="classes">{classes.map((c) => <option key={c} value={c} />)}</datalist>
             <button className="btn">Save student</button>
           </form>
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title="Edit name" onClose={() => setEditing(null)}>
+          <form onSubmit={rename}>
+            <label>Full name<input name="name" defaultValue={editing.name} maxLength={100} required autoFocus /></label>
+            <button className="btn">Save name</button>
+          </form>
+        </Modal>
+      )}
+
+      {removing && (
+        <Modal title={`Remove ${removing.name}?`} onClose={() => setRemoving(null)}>
+          <p>This deletes the student, all their marks and past results. It cannot be undone.</p>
+          <button className="btn danger" onClick={remove}>Remove for good</button>
         </Modal>
       )}
 

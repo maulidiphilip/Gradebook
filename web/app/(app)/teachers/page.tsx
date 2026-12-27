@@ -9,7 +9,7 @@ import { Empty, Loading, Modal, PageHeader, useToast } from "@/components/ui";
 // Which pop-up is open
 type Popup =
   | { kind: "add" }
-  | { kind: "assign" | "reset"; teacher: Teacher }
+  | { kind: "assign" | "reset" | "delete"; teacher: Teacher }
   | { kind: "remove"; teacher: Teacher; assignment: Assignment };
 
 // A strong first password, so nobody has to invent one
@@ -85,6 +85,7 @@ export default function TeachersPage() {
               <div className="actions">
                 <button className="btn" onClick={() => setPopup({ kind: "assign", teacher })}>Give a class</button>
                 <button className="btn ghost" onClick={() => openWithPassword({ kind: "reset", teacher })}>Reset password</button>
+                <button className="btn ghost" onClick={() => setPopup({ kind: "delete", teacher })}>Remove teacher</button>
               </div>
             </article>
           ))}
@@ -121,6 +122,16 @@ export default function TeachersPage() {
             {passwordField("newPassword")}
             <button className="btn">Set new password</button>
           </form>
+        </Modal>
+      )}
+
+      {popup?.kind === "delete" && (
+        <Modal title="Remove this teacher?" onClose={() => setPopup(null)}>
+          <p>{popup.teacher.email} will no longer be able to sign in. Marks they entered are kept.</p>
+          <button className="btn danger" onClick={() => run(
+            () => request(`/teachers/${popup.teacher.id}`, "DELETE"), "Teacher removed.")}>
+            Remove teacher
+          </button>
         </Modal>
       )}
 

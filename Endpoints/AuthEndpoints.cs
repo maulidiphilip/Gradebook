@@ -24,7 +24,7 @@ public static class AuthEndpoints
                 input.Email, input.Password, isPersistent: false, lockoutOnFailure: true);
 
             return result.Succeeded ? Results.NoContent() : Results.Unauthorized();
-        });
+        }).RequireRateLimiting("sign-in");
 
         app.MapPost("/auth/logout", async (SignInManager<IdentityUser> signIn) =>
         {
@@ -48,7 +48,7 @@ public static class AuthEndpoints
 
             await signIn.RefreshSignInAsync(user); // stay logged in here
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRateLimiting("sign-in");
 
         // Who am I?
         app.MapGet("/auth/me", (ClaimsPrincipal user) => new
@@ -132,17 +132,44 @@ public static class AuthEndpoints
             if (teacher is null || !await users.IsInRoleAsync(teacher, Roles.Teacher))
                 return Results.NotFound();
 
+            // ONE owner for each class and subject in a year, so teachers never overlap
             var wanted = subject.ToLower();
-            if (await db.Assignments.AnyAsync(a =>
-                    a.TeacherId == id && a.ClassName == className && a.Year == period.Year &&
-                    a.Subject.ToLower() == wanted))
-                return Results.Conflict(new { error = "already assigned" });
+            var ownerId = await db.Assignments
+                .Where(a => a.ClassName == className && a.Year == period.Year &&
+                            a.Subject.ToLower() == wanted)
+                .Select(a => a.TeacherId)
+                .FirstOrDefaultAsync();
+
+            if (ownerId is not null)
+            {
+                var owner = await users.FindByIdAsync(ownerId);
+                return Results.Conflict(new
+                {
+                    error = ownerId == id
+                        ? "This teacher already has that class."
+                        : $"{subject} for {className} belongs to {owner?.Email}. Remove it from them first."
+                });
+            }
 
             var assignment = new TeachingAssignment { TeacherId = id, ClassName = className, Subject = subject, Year = period.Year };
             db.Assignments.Add(assignment);
             await db.SaveChangesAsync();
 
             return Results.Ok(new { assignment.Id, assignment.ClassName, assignment.Subject, assignment.Year });
+        });
+
+        // A teacher left the school. Their assignments go too; the marks they entered stay.
+        teachers.MapDelete("/{id}", async (string id, UserManager<IdentityUser> users) =>
+        {
+            var teacher = await users.FindByIdAsync(id);
+
+            // Only teacher accounts can be removed here, never an admin
+            if (teacher is null || !await users.IsInRoleAsync(teacher, Roles.Teacher) ||
+                await users.IsInRoleAsync(teacher, Roles.Admin))
+                return Results.NotFound();
+
+            var result = await users.DeleteAsync(teacher);
+            return result.Succeeded ? Results.NoContent() : Results.Conflict();
         });
 
         // Remove an assignment

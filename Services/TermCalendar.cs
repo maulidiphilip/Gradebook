@@ -19,7 +19,9 @@ public class TermCalendar(IConfiguration config)
         Check(year ?? Current.Year, term ?? Current.Term);
 
     private static Period? Check(string? year, int term) =>
-        year is not null && Regex.IsMatch(year, @"^\d{4}/\d{2}$") && term is >= 1 and <= 3
+        year is not null && Regex.IsMatch(year, @"^[0-9]{4}/[0-9]{2}\z") &&
+        // the two halves must follow each other: 2026/27, never 2026/99
+        (int.Parse(year[..4]) + 1) % 100 == int.Parse(year[5..]) && term is >= 1 and <= 3
             ? new Period(year, term)
             : null;
 }

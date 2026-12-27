@@ -32,6 +32,9 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
 
             // One class per student per year
             e.HasIndex(x => new { x.StudentId, x.Year }).IsUnique();
+
+            // Class lists are looked up by year and class: this keeps them fast
+            e.HasIndex(x => new { x.Year, x.ClassName });
         });
 
         modelBuilder.Entity<Mark>(mark =>
@@ -60,6 +63,9 @@ public class SchoolContext(DbContextOptions<SchoolContext> options)
 
             // The same assignment cannot be added twice
             a.HasIndex(x => new { x.TeacherId, x.ClassName, x.Subject, x.Year }).IsUnique();
+
+            // One teacher owns a class and subject for a year
+            a.HasIndex(x => new { x.Year, x.ClassName, x.Subject }).IsUnique();
 
             // Deleting a user also deletes their assignments
             a.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.TeacherId);

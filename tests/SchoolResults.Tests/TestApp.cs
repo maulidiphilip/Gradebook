@@ -28,6 +28,7 @@ public class TestApp : WebApplicationFactory<Program>
         builder.UseSetting("Admin:Password", Password);
         builder.UseSetting("School:Year", "2026/27");
         builder.UseSetting("School:Term", "1");
+        builder.UseSetting("RateLimit:SignInPerMinute", "1000"); // tests sign in often
     }
 
     // Delete the temporary database afterwards

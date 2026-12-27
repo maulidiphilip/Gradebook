@@ -18,7 +18,9 @@ export default function LoginPage() {
       if (response.ok) return window.location.assign("/");
       setError(response.status === 401
         ? "Wrong email or password. After several tries the account locks for a few minutes."
-        : "Something went wrong. Please try again.");
+        : response.status === 429
+          ? "Too many tries. Wait a minute and try again."
+          : "Something went wrong. Please try again.");
     } catch {
       setError("Cannot reach the server.");
     }

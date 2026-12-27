@@ -1,6 +1,8 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using QuestPDF.Infrastructure;
 using SchoolResults.Data;
 using SchoolResults.Endpoints;
@@ -15,7 +17,30 @@ QuestPDF.Settings.License = LicenseType.Community;
 var connectionString = builder.Configuration.GetConnectionString("School")
     ?? throw new InvalidOperationException("Connection string 'School' is missing. See README.md.");
 
-builder.Services.AddDbContext<SchoolContext>(options => options.UseNpgsql(connectionString));
+// If the database blinks (a restart, a network drop) the query is tried again
+builder.Services.AddDbContext<SchoolContext>(options =>
+    options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
+
+// Nothing this API accepts is big, so refuse large requests early
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
+
+// Errors are answered without leaking details of the code
+builder.Services.AddProblemDetails();
+
+// Slows down password guessing: a limit per network address, on top of account lockout.
+// A whole school may share one address, so the limit is not too tight.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("sign-in", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+                .GetValue("RateLimit:SignInPerMinute", 30),
+            Window = TimeSpan.FromMinutes(1)
+        }));
+});
 
 // Users, roles and password rules
 builder.Services
@@ -111,9 +136,40 @@ using (var scope = app.Services.CreateScope())
     await history.BackfillAsync(services.GetRequiredService<TermCalendar>().Current.Year);
 }
 
+if (!app.Environment.IsDevelopment())
+    app.UseExceptionHandler();
+
+app.Use(async (context, next) =>
+{
+    // Tell browsers not to guess file types, not to frame us, and not to keep pupil data
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers.CacheControl = "no-store";
+
+    try
+    {
+        await next();
+    }
+    // Two people saving the same thing at the same moment: the database refuses one
+    catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation })
+    {
+        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        await context.Response.WriteAsJsonAsync(new { error = "Someone else just saved this. Please reload." });
+    }
+});
+
+app.UseRateLimiter();
+
 // Order matters: first find out WHO you are, then what you MAY do
 app.UseAuthentication();
 app.UseAuthorization();
+
+// For monitoring: is the app up, and can it reach the database?
+app.MapGet("/health", async (SchoolContext db) =>
+    await db.Database.CanConnectAsync() ? Results.Ok() : Results.StatusCode(503));
 
 app.MapAuthEndpoints();
 app.MapStudentEndpoints();

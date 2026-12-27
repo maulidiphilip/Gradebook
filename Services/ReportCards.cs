@@ -51,11 +51,17 @@ public class ReportCards(SchoolContext db, IConfiguration config)
         return results.Select(r => new Card(byId[r.StudentId], className, r, ranked)).ToList();
     }
 
-    // Describes the layout: header, content and footer on each A4 page
+    // The same colours as the web app
+    private const string Dark = "#0B2F27", Brand = "#0D6E55", Soft = "#E2F1EB",
+        Amber = "#F2B33D", Line = "#DBE4E1", Muted = "#5D6F69", Page = "#F2F6F4",
+        Bad = "#B3261E", BadSoft = "#FBE3E1", White = "#FFFFFF";
+
+    // One A4 page per student
     private byte[] Build(List<Card> cards, Period period)
     {
         var school = config["School:Name"] ?? "School";
         var term = $"Term {period.Term}, {period.Year}";
+        var key = GradeKey();
 
         return Document.Create(document =>
         {
@@ -64,24 +70,37 @@ public class ReportCards(SchoolContext db, IConfiguration config)
                 document.Page(page =>
                 {
                     page.Size(PageSizes.A4);
-                    page.Margin(40);
-                    page.DefaultTextStyle(text => text.FontSize(12));
+                    page.Margin(32);
+                    page.DefaultTextStyle(text => text.FontSize(11).FontColor(Dark));
 
-                    page.Header().Column(header =>
+                    // The green title band
+                    page.Header().Background(Dark).CornerRadius(10).Padding(18).Row(row =>
                     {
-                        header.Item().AlignCenter().Text(school).FontSize(20).Bold();
-                        header.Item().AlignCenter().Text($"Report Card - {term}");
+                        row.ConstantItem(42).Height(42).Background(Amber).CornerRadius(8)
+                            .AlignCenter().AlignMiddle().Text("SR").FontSize(16).Bold();
+                        row.RelativeItem().PaddingLeft(14).Column(title =>
+                        {
+                            title.Item().Text(school).FontSize(18).Bold().FontColor(White);
+                            title.Item().Text("Student report card").FontColor(Soft);
+                        });
+                        row.ConstantItem(130).AlignRight().AlignMiddle()
+                            .Text(term).Bold().FontColor(White);
                     });
 
-                    page.Content().PaddingVertical(20).Column(body =>
+                    page.Content().PaddingVertical(16).Column(body =>
                     {
-                        body.Spacing(12);
+                        body.Spacing(14);
 
-                        body.Item().Text($"Name: {card.Student.Name}");
-                        body.Item().Text($"Class: {card.ClassName}");
+                        // Who the card is for
+                        body.Item().Row(row =>
+                        {
+                            row.Spacing(10);
+                            Tile(row.RelativeItem(3), "Student", card.Student.Name);
+                            Tile(row.RelativeItem(), "Class", card.ClassName);
+                        });
 
                         // Marks table
-                        body.Item().Table(table =>
+                        body.Item().Border(1).BorderColor(Line).CornerRadius(8).Table(table =>
                         {
                             table.ColumnsDefinition(columns =>
                             {
@@ -90,39 +109,81 @@ public class ReportCards(SchoolContext db, IConfiguration config)
                                 columns.RelativeColumn();
                             });
 
-                            table.Header(row =>
+                            table.Header(header =>
                             {
-                                row.Cell().BorderBottom(1).Padding(5).Text("Subject").Bold();
-                                row.Cell().BorderBottom(1).Padding(5).Text("Score").Bold();
-                                row.Cell().BorderBottom(1).Padding(5).Text("Grade").Bold();
+                                foreach (var title in new[] { "Subject", "Score", "Grade" })
+                                    header.Cell().Background(Soft).Padding(8).Text(title).Bold();
                             });
 
+                            var odd = false;
                             foreach (var mark in card.Student.Marks.OrderBy(m => m.Subject))
                             {
-                                table.Cell().BorderBottom(0.5f).Padding(5).Text(mark.Subject);
-                                table.Cell().BorderBottom(0.5f).Padding(5).Text($"{mark.Score}");
-                                table.Cell().BorderBottom(0.5f).Padding(5).Text(Grading.GradeFor(mark.Score));
+                                var shade = odd ? Page : White; // striped rows are easier to read
+                                odd = !odd;
+                                var grade = Grading.GradeFor(mark.Score);
+
+                                table.Cell().Background(shade).Padding(7).Text(mark.Subject);
+                                table.Cell().Background(shade).Padding(7).Text($"{mark.Score}");
+                                table.Cell().Background(shade).Padding(5).AlignLeft().Width(34)
+                                    .Background(grade == "F" ? BadSoft : Soft).CornerRadius(5)
+                                    .PaddingVertical(2).AlignCenter()
+                                    .Text(grade).Bold().FontColor(grade == "F" ? Bad : Brand);
                             }
                         });
 
                         var result = card.Result;
 
                         if (result.Position is null)
-                            body.Item().Text("No marks yet.");
+                            body.Item().Text("No marks have been entered for this term.").FontColor(Muted);
                         else
-                        {
-                            body.Item().Text($"Average: {result.Average:F1} ({result.Grade})").Bold();
-                            body.Item().Text($"Position: {result.Position} of {card.Ranked}").Bold();
-                        }
+                            body.Item().Row(row =>
+                            {
+                                row.Spacing(10);
+                                Tile(row.RelativeItem(), "Average", $"{result.Average:F1}");
+                                Tile(row.RelativeItem(), "Overall grade", result.Grade ?? "-");
+                                Tile(row.RelativeItem(), "Position", $"{result.Position} of {card.Ranked}");
+                            });
+
+                        body.Item().Text($"Grade key:  {key}").FontSize(9).FontColor(Muted);
 
                         // Space to write by hand
-                        body.Item().PaddingTop(30).Text("Class teacher's comment: ______________________________");
-                        body.Item().PaddingTop(20).Text("Head teacher's signature: _____________________________");
+                        foreach (var who in new[] { "Class teacher's comment", "Head teacher's comment" })
+                            body.Item().Border(1).BorderColor(Line).CornerRadius(8).Padding(10)
+                                .Height(48).Text(who).FontSize(9).FontColor(Muted);
+
+                        body.Item().PaddingTop(16).Row(row =>
+                        {
+                            row.Spacing(30);
+                            foreach (var who in new[] { "Head teacher's signature", "Parent or guardian" })
+                                row.RelativeItem().BorderTop(1).BorderColor(Muted).PaddingTop(4)
+                                    .Text(who).FontSize(9).FontColor(Muted);
+                        });
                     });
 
-                    page.Footer().AlignCenter().Text($"Printed {DateTime.Now:d MMMM yyyy}").FontSize(9);
+                    page.Footer().BorderTop(1).BorderColor(Line).PaddingTop(6).AlignCenter()
+                        .Text($"School Results  |  Printed {DateTime.Now:d MMMM yyyy}")
+                        .FontSize(8).FontColor(Muted);
                 });
             }
         }).GeneratePdf();
+    }
+
+    // A small labelled box, like the cards in the app
+    private static void Tile(IContainer space, string label, string value) =>
+        space.Border(1).BorderColor(Line).CornerRadius(8).Padding(10).Column(column =>
+        {
+            column.Item().Text(label).FontSize(9).FontColor(Muted);
+            column.Item().Text(value).FontSize(16).Bold();
+        });
+
+    // Worked out from Grading.GradeFor, so it stays right if you change the boundaries
+    private static string GradeKey()
+    {
+        var parts = Enumerable.Range(0, 101)
+            .GroupBy(score => Grading.GradeFor(score))
+            .OrderByDescending(group => group.Min())
+            .Select(group => $"{group.Key} = {group.Min()}-{group.Max()}");
+
+        return string.Join("   ", parts);
     }
 }
