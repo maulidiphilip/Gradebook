@@ -1,8 +1,37 @@
-// Small helpers for talking to the API.
+// talks to the API through here.
 
 export type User = { email: string; roles: string[] };
+export type Sheet = { className: string; subject: string };
+export type Options = {
+  year: string;
+  term: number;
+  isAdmin: boolean;
+  classes: string[];
+  sheets: Sheet[];
+};
+export type Student = {
+  id: number;
+  name: string;
+  className: string;
+  marks: Record<string, number>;
+};
+export type Assignment = {
+  id: number;
+  className: string;
+  subject: string;
+  year: string;
+};
+export type Teacher = { id: string; email: string; assignments: Assignment[] };
+export type Result = {
+  position: number | null;
+  studentId: number;
+  name: string;
+  average: number | null;
+  grade: string | null;
+};
+export type MarkRow = { studentId: number; name: string; score: number | null };
 
-// Adds the /api prefix and JSON headers. The browser sends the cookie itself.
+// The raw call. The browser sends the login cookie by itself.
 export function api(path: string, method = "GET", body?: unknown) {
   return fetch(`/api${path}`, {
     method,
@@ -11,3 +40,40 @@ export function api(path: string, method = "GET", body?: unknown) {
     cache: "no-store",
   });
 }
+
+// Returns the data, or throws an Error with a message a person can understand.
+export async function request<T = void>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await api(path, method, body);
+  } catch {
+    throw new Error(
+      "Cannot reach the server. Check your connection and try again.",
+    );
+  }
+
+  if (response.status === 401) {
+    window.location.assign("/login"); // the session ended
+    throw new Error("Please sign in again.");
+  }
+  if (!response.ok) {
+    if (response.status === 403)
+      throw new Error("You do not have permission to do that.");
+    const data = await response.json().catch(() => null);
+    throw new Error(
+      data?.errors?.join(" ") ??
+        data?.error ??
+        "Something went wrong. Please try again.",
+    );
+  }
+
+  const text = await response.text(); // some answers are empty
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong.";
