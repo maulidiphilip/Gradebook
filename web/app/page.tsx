@@ -37,6 +37,12 @@ export default function HomePage() {
       <p>Role: {user.roles.join(", ")}</p>
       <p><Link href="/marks">Enter marks</Link></p>
       <p><Link href="/results">Class results</Link></p>
+      {user.roles.includes("Admin") && (
+        <>
+          <p><Link href="/admin/students">Manage students</Link></p>
+          <p><Link href="/admin/teachers">Manage teachers</Link></p>
+        </>
+      )}
       <button onClick={logout}>Sign out</button>
     </main>
   );
