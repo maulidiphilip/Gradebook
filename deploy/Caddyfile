@@ -1,3 +1,12 @@
 {$DOMAIN} {
-	reverse_proxy app:8080
+	# /api/... goes straight to the API (the "/api" part is removed).
+	# Going directly, the API sees each visitor's real address for rate limiting.
+	handle_path /api/* {
+		reverse_proxy app:8080
+	}
+
+	# Everything else is a screen
+	handle {
+		reverse_proxy web:3000
+	}
 }

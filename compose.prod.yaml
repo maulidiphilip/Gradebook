@@ -1,4 +1,4 @@
-# Deployment: database, app, HTTPS and daily backups
+# Deployment: database, API, web screens, HTTPS and daily backups
 name: schoolresults-prod
 
 services:
@@ -30,11 +30,16 @@ services:
     volumes:
       - keys:/keys
 
+  # The screens (Next.js). Only Caddy can reach it.
+  web:
+    build: ./web
+    restart: unless-stopped
+
   # Caddy gets and renews the HTTPS certificate by itself
   caddy:
     image: caddy:2
     restart: unless-stopped
-    depends_on: [app]
+    depends_on: [app, web]
     ports:
       - "80:80"
       - "443:443"

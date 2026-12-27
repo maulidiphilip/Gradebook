@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:5080";
 
 const nextConfig: NextConfig = {
+  output: "standalone", // a self-contained server for the Docker image
   poweredByHeader: false, // do not advertise what the site runs on
   async headers() {
     return [{
