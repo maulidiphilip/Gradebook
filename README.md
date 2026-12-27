@@ -33,6 +33,10 @@ React 19 · TypeScript · Docker · Caddy · GitHub Actions
 | **Managing teachers** | **On a phone** |
 | ![Teachers page](docs/screenshots/teachers.png) | <img src="docs/screenshots/phone.png" alt="Results on a phone" width="250"> |
 
+## Report card
+
+<img src="docs/screenshots/report-card.png" alt="PDF report card for a made-up student" width="500">
+
 ## Roles
 
 | Action | Admin | Teacher |
