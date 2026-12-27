@@ -3,7 +3,11 @@ FROM node:24-alpine AS build
 WORKDIR /src
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
-RUN npm ci
+# Patient with slow or unstable internet: retry, wait longer, and keep
+# what was already downloaded for the next attempt
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund \
+    --fetch-retries=6 --fetch-retry-mintimeout=20000 \
+    --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 COPY . .
 RUN npm run build
 
