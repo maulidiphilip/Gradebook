@@ -41,8 +41,10 @@ export default function HomePage() {
         <>
           <p><Link href="/admin/students">Manage students</Link></p>
           <p><Link href="/admin/teachers">Manage teachers</Link></p>
+          <p><Link href="/admin/promote">Promote classes</Link></p>
         </>
       )}
+      <p><Link href="/password">Change password</Link></p>
       <button onClick={logout}>Sign out</button>
     </main>
   );
